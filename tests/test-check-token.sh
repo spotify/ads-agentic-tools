@@ -430,6 +430,16 @@ if command -v jq &>/dev/null; then
   output=$(run_codex_hook "$project" '{}')
   assert_contains "expired legacy token requires PKCE" "cannot refresh without reauthorization" "$(echo "$output" | jq -r '.systemMessage')"
 
+  # An expiry minutes in the past must refresh in every local time zone. BSD
+  # date read the stored UTC value as local time, so behind UTC it looked valid.
+  rm -f "$TMPDIR/python-called"
+  project="$TMPDIR/pkce-recent-expiry"
+  mkdir -p "$project/.codex"
+  recent=$(date -u -v-10M +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -d "-10 minutes" +"%Y-%m-%dT%H:%M:%SZ")
+  printf '%s\n' 'access_token: "old_access"' 'refresh_token: "old_refresh"' "token_expires_at: \"$recent\"" 'client_id: "team_client"' 'auth_flow: "authorization_code_pkce"' > "$project/.codex/spotify-ads-api.local.md"
+  TZ=America/Los_Angeles run_codex_hook "$project" '{"access_token":"new_access","expires_in":3600}' >/dev/null
+  assert_eq "a token expired 10 minutes ago refreshes west of UTC" "invoked" "$(cat "$TMPDIR/python-called" 2>/dev/null)"
+
   project="$TMPDIR/pkce-invalid"
   mkdir -p "$project/.codex"
   printf '%s\n' 'access_token: "old_access"' 'refresh_token: "bad_refresh"' 'token_expires_at: "2020-01-01T00:00:00Z"' 'client_id: "team_client"' 'auth_flow: "authorization_code_pkce"' > "$project/.codex/spotify-ads-api.local.md"

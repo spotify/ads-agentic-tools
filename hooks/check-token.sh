@@ -196,7 +196,9 @@ if [ -n "$SETTINGS_FILE" ] && [ -f "$SETTINGS_FILE" ]; then
   if [ -z "$token_expires_at" ]; then
     needs_refresh=true
   else
-    expires_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$token_expires_at" +%s 2>/dev/null || \
+    # The stored value is UTC. BSD date -j reads it as local time unless TZ is
+    # set, which on macOS west of UTC kept expired tokens "valid" for hours.
+    expires_epoch=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%SZ" "$token_expires_at" +%s 2>/dev/null || \
                     date -d "$token_expires_at" +%s 2>/dev/null || \
                     echo "0")
     now_epoch=$(date +%s)

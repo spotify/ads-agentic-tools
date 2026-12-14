@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The token-refresh hook now reads `token_expires_at` as UTC on macOS. BSD `date` read it as local time, so west of UTC an expired token was still treated as valid for as many hours as the UTC offset, and API calls failed with 401 instead of refreshing
+
 ### Removed
 - The `evals/` suite, which no longer ships with the plugin, and the eval-only replay and record modes in `scripts/api-request.sh` (`EVAL_ADS_API_FIXTURES`, `EVAL_ADS_API_LOG`, `EVAL_ADS_API_RECORD`) and the saved-schema mode in `fetch-openapi-schema.sh`
 
