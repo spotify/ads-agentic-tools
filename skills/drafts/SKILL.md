@@ -2,7 +2,7 @@
 name: drafts
 description: "Default write workflow for Spotify Ads API campaigns, ad sets, and ads. Stage new entities or changes to published entities as drafts, validate them, and publish only after explicit confirmation. Use for create, change, update, adjust, fix, pause, resume, archive, creative, tracking, or other campaign-hierarchy writes even when the user does not say draft."
 argument-hint: "build <description> | stage-edit <campaign|ad-set|ad> <published_id> <changes> | list|get|edit|validate|publish|delete|draft-from"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Draft Campaign Management
@@ -22,18 +22,21 @@ The alternative (direct entity creation or updates via `/campaigns`, `/ad_sets`,
 
 ## Setup
 
-Set the plugin root and define the request wrapper:
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" drafts "$@"; }
+"<plugin-root>/scripts/api-request.sh" drafts GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
 
-Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" drafts`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
-Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (draft VALIDATE/PUBLISH and `draft_hierarchy_version`, estimates, Reserved pricing).
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
+
+Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (draft VALIDATE/PUBLISH and `draft_hierarchy_version`, estimates, Reserved pricing).
 
 Critical rules:
 
@@ -122,7 +125,7 @@ Extract fields exactly as documented in the `build-campaign` skill. The same fie
 #### Step 1.5: Load Ad Product Rules
 
 Read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog once for this draft-build workflow, resolve the planned campaign product, and
 use the applicable rules while constructing the draft plan. Do not display a per-field
 checklist.
@@ -356,7 +359,7 @@ Display all fields in a readable format. Note that `draft_hierarchy_version` is 
 Use the entity type from the command to select the endpoint, then prompt the user for fields to update. The same field validations as create apply.
 
 Before the PATCH, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog and current draft entity, then traverse its actual parent chain: draft ad →
 draft ad set → draft campaign, or draft ad set → draft campaign. Deep-merge the PATCH
 into the current entity and validate the effective result against the matching entity's

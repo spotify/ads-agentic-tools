@@ -41,15 +41,15 @@ Every Spotify Ads API request must carry both tracking headers, so usage and err
 The shared request wrapper sets both for you, and is the preferred way to call the API:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" <skill-name> "$@"; }
-api GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
+"<plugin-root>/scripts/api-request.sh" <skill-name> GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
+
+Antigravity does not fill in a plugin-root variable, so replace `<plugin-root>` with the absolute plugin path (two levels above the skill's SKILL.md). Skill examples write this command as `api <METHOD> <path>`.
 
 When a call genuinely cannot use the wrapper, such as a multipart upload, pull the values into the shell first and pass them explicitly:
 
 ```bash
-eval $(api --env)   # sets TOKEN, AD_ACCOUNT_ID, BASE_URL, SDK_HEADER, SKILL_HEADER
+eval $("<plugin-root>/scripts/api-request.sh" <skill-name> --env)   # sets TOKEN, AD_ACCOUNT_ID, BASE_URL, SDK_HEADER, SKILL_HEADER
 curl -s -H "Authorization: Bearer $TOKEN" -H "$SDK_HEADER" -H "$SKILL_HEADER" ...
 ```
 

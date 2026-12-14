@@ -2,7 +2,7 @@
 name: ads
 description: List or get Spotify Ads API ad sets and ads, and stage their creation or updates through drafts by default. Use direct live writes only when explicitly requested.
 argument-hint: "ad-sets list|create|get|update | ads list|create|get|update | *-live for explicit direct writes"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Ad Sets & Ads Management
@@ -11,18 +11,21 @@ Manage ad sets and ads via the Spotify Ads API. Read settings from the active pl
 
 ## Setup
 
-Set the plugin root and define the request wrapper:
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" ads "$@"; }
+"<plugin-root>/scripts/api-request.sh" ads GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
 
-Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" ads`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
-Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (estimates and min-audience-threshold handling, geo lookup, micro-amounts, Reserved pricing).
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
+
+Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (estimates and min-audience-threshold handling, geo lookup, micro-amounts, Reserved pricing).
 
 Critical rules:
 
@@ -52,7 +55,7 @@ Format as table: ID | Name | Campaign ID | Status | Format | Budget | Start
 
 ### `ad-sets create`
 Collect the required fields below first. Before the POST, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog, parent campaign, and any runtime inputs required by its rules, then validate
 the final ad set body against `ad_set.create` plus `ad_set.both`. Do not add a separate
 validation confirmation.
@@ -214,7 +217,7 @@ api GET "ad_accounts/{ad_account_id}/ad_sets/$AD_SET_ID"
 ### `ad-sets update <id>`
 
 Before the PATCH, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog, current ad set, parent campaign, and runtime state required by applicable
 rules. Deep-merge the proposed PATCH into the current ad set and validate the effective
 entity against `ad_set.update` plus `ad_set.both`. Do not add a separate validation
@@ -234,7 +237,7 @@ Format as table: ID | Name | Ad Set ID | Status | Delivery
 
 ### `ads create`
 Collect the required fields and asset selections below first. Before the POST, read and
-follow `$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch
+follow `<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch
 the live catalog, current parent ad set and campaign, and referenced assets, then
 validate the final ad body against `ad.create` plus `ad.both`. Do not add a separate
 validation confirmation.
@@ -280,7 +283,7 @@ api GET "ad_accounts/{ad_account_id}/ads/$AD_ID"
 
 ### `ads update <id>`
 Before the update, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog, current ad, parent ad set and campaign, and any referenced assets. Deep-merge
 the proposed changes into the current ad and validate the effective entity against
 `ad.update` (when present) plus `ad.both`. Do not add a separate validation

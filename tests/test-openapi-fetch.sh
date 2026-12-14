@@ -95,7 +95,7 @@ echo ""
 echo "=== skill coverage ==="
 missing_skills=""
 for skill_file in "$REPO_ROOT"/skills/*/SKILL.md; do
-  if grep -Fq 'api() {' "$skill_file" && ! grep -Fq 'references/live-openapi.md' "$skill_file"; then
+  if grep -Fq 'scripts/api-request.sh' "$skill_file" && ! grep -Fq 'references/live-openapi.md' "$skill_file"; then
     missing_skills="${missing_skills}${skill_file#$REPO_ROOT/} "
   fi
 done

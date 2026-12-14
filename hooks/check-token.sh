@@ -33,7 +33,7 @@ input=$(cat)
 
 # Fast path: skip anything that cannot be a Spotify Ads API call. The literal
 # host covers most calls; $BASE_URL covers the variable form used by the assets
-# and audiences upload flows; api-request.sh covers the skills' api() wrapper,
+# and audiences upload flows; api-request.sh covers the skills' direct wrapper calls,
 # whose commands name neither. Precise matching happens on the extracted command.
 case "$input" in
   *api-partner.spotify.com*) ;;

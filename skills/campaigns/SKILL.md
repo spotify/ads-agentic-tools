@@ -2,7 +2,7 @@
 name: campaigns
 description: List or get Spotify Ads API campaigns, and stage campaign creation or updates through drafts by default. Use direct live writes only when explicitly requested.
 argument-hint: "list | create | get <campaign_id> | update <campaign_id> | create-live | update-live <campaign_id>"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Campaign Management
@@ -11,18 +11,21 @@ Manage campaigns via the Spotify Ads API. Read settings from the active platform
 
 ## Setup
 
-Set the plugin root and define the request wrapper:
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" campaigns "$@"; }
+"<plugin-root>/scripts/api-request.sh" campaigns GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
 
-Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" campaigns`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
-Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (micro-amounts, no DELETE on live entities, retry safety).
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
+
+Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (micro-amounts, no DELETE on live entities, retry safety).
 
 To retrieve settings values (TOKEN, AD_ACCOUNT_ID, AUTO_EXECUTE, BASE_URL, SDK_HEADER, SKILL_HEADER, PLUGIN_VERSION) for use outside API calls, run `api --env`. The output is eval-safe, so `eval $(api --env)` assigns them all.
 
@@ -45,7 +48,7 @@ Prompt the user for a name and campaign goal. Map the goal to `delivery_goal_gro
 - **delivery_goal_group** (`AWARENESS`, `WEBSITE_TRAFFIC`, `APP_PROMOTION`, `ENGAGEMENT_ON_SPOTIFY`, or `LEAD_GEN`)
 
 Then read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog once for this operation. Validate the final campaign body against `campaign.create`
 plus `campaign.both`. An omitted, `UNSET`, or `UNKNOWN` `ad_product` resolves to
 `AUCTION`. Do not add a separate validation confirmation.
@@ -74,7 +77,7 @@ Prompt the user for fields to update (at least 1 required):
 **Paused is not an ad set or ad status**: only campaigns use `statuses=PAUSED`. For paused ad sets, list `api GET "ad_accounts/{ad_account_id}/ad_sets?delivery=OFF"` and report `is_paused`/`pause_reason`; never send `statuses=PAUSED` to ad sets or ads. **Updates are PATCH, never PUT**: the spec defines no PUT on Ads API v3 endpoints. **Ad sets for a campaign**: `api GET "ad_accounts/{ad_account_id}/ad_sets?campaign_ids=$CAMPAIGN_ID"`. There is no nested `/campaigns/{id}/ad_sets` route.
 
 Before the PATCH, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog and current campaign once for this operation, deep-merge the proposed changes,
 and validate the effective campaign against `campaign.update` plus `campaign.both`.
 This applies to status-only updates too. Do not add a separate validation confirmation.

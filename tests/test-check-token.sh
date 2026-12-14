@@ -436,9 +436,9 @@ if command -v jq &>/dev/null; then
   output=$(run_codex_hook "$project" '{}' invalid)
   assert_contains "invalid grant requests reauthorization" "invalid_grant" "$(echo "$output" | jq -r '.systemMessage')"
 
-  # Skills call the API through api() -> scripts/api-request.sh, so the command
+  # Skills call scripts/api-request.sh directly, so the command
   # names neither the host nor $BASE_URL. The hook must still refresh.
-  API_CMD='api() { "$PLUGIN_ROOT/scripts/api-request.sh" campaigns "$@"; }; api GET "ad_accounts/{ad_account_id}/campaigns?limit=5"'
+  API_CMD='"/opt/plugin/scripts/api-request.sh" campaigns GET "ad_accounts/{ad_account_id}/campaigns?limit=5"'
   run_api_hook() {
     local project="$1" platform_var="$2" payload marker
     if [ "$platform_var" = "antigravity" ]; then

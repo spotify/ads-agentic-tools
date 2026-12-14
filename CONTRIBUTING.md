@@ -71,6 +71,7 @@ bash tests/test-openapi-fetch.sh        # scripts/fetch-openapi-schema.sh and pe
 bash tests/test-openapi-tool.sh         # openapi_tool.py, openapi-op.sh, pre-send validation
 bash tests/test-audience-estimates.sh   # audience estimate examples
 bash tests/test-api-reference-files.sh  # api-reference file layout and links
+bash tests/test-skill-permissions.sh    # scoped allowed-tools, direct wrapper calls
 bash tests/test-marketplace-metadata.sh # manifests, marketplaces, version alignment
 bash tests/test-pkce-runtime-guard.sh   # no secret-based OAuth paths
 python3 tests/test-oauth-pkce.py        # PKCE OAuth helpers
@@ -96,7 +97,7 @@ Before submitting a pull request:
 
 - Most source files are markdown (`.md`); helper scripts are bash and standard-library Python with no third-party dependencies. Follow the structure and conventions of existing files.
 - Skills live in `skills/<skill-name>/SKILL.md`.
-- Express Ads API requests with the shared `api()` helper, as described in the execution pattern in `AGENTS.md`, rather than raw `curl`.
+- Express Ads API requests with the request wrapper (the `api` shorthand for a direct `api-request.sh` call), as described in the execution pattern in `AGENTS.md`, rather than raw `curl`.
 - Add an entry under `[Unreleased]` in `CHANGELOG.md` for user-visible changes.
 
 ## Issues
