@@ -237,7 +237,6 @@ Run `/skills list` to confirm the plugin's skills loaded, and `/plugins` to conf
 The plugin is markdown, shell, and standard-library Python with no build step. See [CONTRIBUTING.md](CONTRIBUTING.md) to run it from source and submit changes, and [AGENTS.md](AGENTS.md) for architecture and API conventions.
 
 - **Regression tests:** [`tests/`](tests/README.md) has offline shell and Python suites for the hook, request wrapper, OpenAPI tooling, OAuth helpers, and marketplace metadata. They need no credentials or network.
-- **Evals:** [`evals/`](evals/README.md) has behavior and language checks for the skills, run with `claude plugin eval` against recorded API responses.
 - **Manual scenarios:** [`tests/test-scenarios.md`](tests/test-scenarios.md) and [`tests/prompt-catalog.md`](tests/prompt-catalog.md) cover end-to-end checks against a real ad account.
 
 ## License

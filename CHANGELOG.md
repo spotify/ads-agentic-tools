@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- The `evals/` suite, which no longer ships with the plugin, and the eval-only replay and record modes in `scripts/api-request.sh` (`EVAL_ADS_API_FIXTURES`, `EVAL_ADS_API_LOG`, `EVAL_ADS_API_RECORD`) and the saved-schema mode in `fetch-openapi-schema.sh`
+
 ### Changed
 - Skills no longer pre-approve plain `Bash` in `allowed-tools`. They pre-approve only the plugin's own scripts (`api-request.sh`, `openapi-op.sh`, `fetch-openapi-schema.sh`, and the configure helpers) through `${CLAUDE_PLUGIN_ROOT}` paths, plus common tools such as `curl`, `jq`, and `date`. Anything else, including `eval`, `rm`, and other scripts, now asks the user first in Claude Code
 - Skills, agents, and references no longer define an `api()` shell function or a `PLUGIN_ROOT` variable, which Claude Code refuses to run under scoped rules. Each skill gives the plugin root once (Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`; on Codex and Antigravity it is two levels above the SKILL.md), and requests run as one direct `"<plugin-root>/scripts/api-request.sh" <skill> <METHOD> <path>` command. `api` remains as shorthand in examples. This also fixes Codex, which sets no plugin-root variable for skills, so `api()` fell back to the current directory and could not find the wrapper

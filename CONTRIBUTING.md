@@ -77,13 +77,6 @@ bash tests/test-pkce-runtime-guard.sh   # no secret-based OAuth paths
 python3 tests/test-oauth-pkce.py        # PKCE OAuth helpers
 ```
 
-### Evals
-
-Skill behavior and language are checked with `claude plugin eval`, using
-recorded API responses instead of the live API. See
-[`evals/README.md`](evals/README.md) for how to run them, including the Docker
-runner.
-
 ### Manual checks
 
 Before submitting a pull request:
