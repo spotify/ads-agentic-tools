@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- The Claude Code hook config names `hooks/check-token.sh` by a fixed `${CLAUDE_PLUGIN_ROOT}` path instead of falling back through `CODEX_PLUGIN_ROOT` and the current directory. Codex keeps its own hook config
+
 ## [1.10.0] - 2026-11-17
 
 ### Added
