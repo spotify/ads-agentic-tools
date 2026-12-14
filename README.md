@@ -40,6 +40,8 @@ In the Codex app, you can instead choose **Add marketplace** and enter `https://
 
 Use `codex plugin marketplace upgrade` later to refresh installed marketplace sources.
 
+Codex runs a plugin's hooks only after you trust them. The plugin's hook refreshes expired OAuth tokens and stops Ads API calls that lack attribution headers, so trust it when Codex asks. Until then the hook does nothing: expired tokens are not refreshed, and calls fail with 401 instead. Non-interactive `codex exec` does not ask, so it skips the hook unless the plugin was already trusted.
+
 ### Antigravity CLI
 
 ```bash
