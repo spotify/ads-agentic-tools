@@ -2,7 +2,7 @@
 name: bulk
 description: Stage batch changes to Spotify Ads API campaigns, ad sets, and ads through drafts by default — pause, resume, budgets, delivery, archive, creative, and tracking changes. Ad set and ad pause, resume, and delivery toggles are confirmed live writes because drafts cannot carry delivery; other live writes only when explicitly requested.
 argument-hint: "pause | resume | budget | delivery | archive | creative | tracking"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Bulk Operations

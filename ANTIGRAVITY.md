@@ -53,11 +53,11 @@ eval $(api --env)   # sets TOKEN, AD_ACCOUNT_ID, BASE_URL, SDK_HEADER, SKILL_HEA
 curl -s -H "Authorization: Bearer $TOKEN" -H "$SDK_HEADER" -H "$SKILL_HEADER" ...
 ```
 
-Do not hand-write curl to `api-partner.spotify.com` without both headers. Antigravity's PreToolUse contract cannot rewrite a command, so unlike Claude Code and Codex the hook cannot add missing headers for you. It will only warn, and the request stays unattributable.
+Use both headers for uploads. On all platforms the hook can warn about missing headers, but it never adds them or approves a shell command.
 
 ## Token Expiry
 
-A PreToolUse hook refreshes expired OAuth tokens automatically before API calls, and warns when a call is missing its skill attribution header. Both Antigravity CLI (`agy plugin install`) and Antigravity 2.0 auto-discover `hooks.json` at the plugin root.
+Before an Ads API call, the PreToolUse hook refreshes an expired PKCE token in the settings file. If the hook stops a command that contains an old token, rebuild the request from the current settings. Both Antigravity CLI (`agy plugin install`) and Antigravity 2.0 auto-discover `hooks.json` at the plugin root.
 
 If a request still returns 401, refresh the token per the configure skill's instructions or re-run `/configure`.
 

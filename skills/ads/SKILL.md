@@ -2,7 +2,7 @@
 name: ads
 description: List or get Spotify Ads API ad sets and ads, and stage their creation or updates through drafts by default. Use direct live writes only when explicitly requested.
 argument-hint: "ad-sets list|create|get|update | ads list|create|get|update | *-live for explicit direct writes"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Ad Sets & Ads Management

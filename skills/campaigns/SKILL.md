@@ -2,7 +2,7 @@
 name: campaigns
 description: List or get Spotify Ads API campaigns, and stage campaign creation or updates through drafts by default. Use direct live writes only when explicitly requested.
 argument-hint: "list | create | get <campaign_id> | update <campaign_id> | create-live | update-live <campaign_id>"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Campaign Management

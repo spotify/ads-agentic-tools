@@ -262,7 +262,7 @@ fi
 
 # --- Eval replay and record modes ---
 #
-# For offline evals only (evals/README.md). A fixture is <key>.http: first line
+# For external eval fixtures. A fixture is <key>.http: first line
 # the HTTP status, the rest the response body. The key is METHOD__path with the
 # query dropped, the ad account ID put back as {ad_account_id}, other UUIDs as
 # {id}, and "/" as "__".

@@ -2,7 +2,7 @@
 name: monitor
 description: Check Spotify Ads API campaign health — pacing, delivery issues, budget burn rate, stalled campaigns, and underpacing alerts. Use for one-shot health checks or recurring monitoring when the host supports scheduled automations.
 argument-hint: "[campaign_id] | [--all]"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Campaign Health Monitor

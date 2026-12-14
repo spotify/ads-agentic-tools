@@ -2,7 +2,7 @@
 name: assets
 description: Upload, list, and manage Spotify Ads API creative assets — audio, video, and images for ad campaigns.
 argument-hint: "upload <file_path> | list [audio|video|image] | get <asset_id>"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Asset Management

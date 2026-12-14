@@ -6,12 +6,15 @@ set -uo pipefail
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
-python3 - "$REPO_ROOT" <<'PY'
+python3 -B - "$REPO_ROOT" <<'PY'
 import json
 import pathlib
+import re
 import sys
 
 root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root / "scripts"))
+from openapi_tool import load_yaml
 
 def load(relative_path):
     with (root / relative_path).open(encoding="utf-8") as handle:
@@ -51,6 +54,25 @@ assert "policy" not in claude_marketplace["plugins"][0]
 # settings.json.agent to be a string. Platform tool permissions belong in the
 # skill and agent frontmatter, so the legacy object-valued file must stay absent.
 assert not (root / "settings.json").exists()
+
+# All three clients can install the Git tree directly, not just a release ZIP.
+assert not (root / "evals").exists(), "Do not distribute the contributor eval suite"
+
+for skill in sorted((root / "skills").glob("*/SKILL.md")):
+    lines = skill.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "---", f"{skill}: missing frontmatter"
+    frontmatter = load_yaml("\n".join(lines[1:lines.index("---", 1)]))
+    allowed = frontmatter.get("allowed-tools", [])
+    if isinstance(allowed, str):
+        # Scalar tool lists may contain scoped rules such as Bash(git diff:*).
+        allowed = re.findall(r"[^\s,(]+(?:\([^)]*\))?", allowed)
+    assert "Bash" not in allowed, f"{skill}: allowed-tools must not grant bare Bash"
+
+claude_hook = load(claude_manifest["hooks"])["hooks"]["PreToolUse"][0]
+assert claude_hook["matcher"] == "Bash"
+assert claude_hook["hooks"][0]["command"] == 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/check-token.sh"', (
+    "Claude's Bash hook must run check-token.sh from CLAUDE_PLUGIN_ROOT"
+)
 
 print("Marketplace metadata checks passed")
 PY

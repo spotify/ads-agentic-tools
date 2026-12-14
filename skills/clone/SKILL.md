@@ -2,7 +2,7 @@
 name: clone
 description: Clone an existing Spotify Ads API campaign or ad set as a validated draft hierarchy by default, with optional modifications to name, dates, budget, or targeting.
 argument-hint: "campaign <campaign_id> | ad-set <ad_set_id> | campaign-live | ad-set-live"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Campaign & Ad Set Cloning

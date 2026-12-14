@@ -2,7 +2,7 @@
 name: report
 description: Pull Spotify Ads API reporting data — aggregate metrics, audience insights, or async CSV reports.
 argument-hint: "aggregate | insights | async-create | async-status <report_id>"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Reporting

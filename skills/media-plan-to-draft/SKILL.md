@@ -1,7 +1,7 @@
 ---
 name: media-plan-to-draft
 description: Turn advertiser or third-party media plans from spreadsheets, CSVs, PDFs, documents, presentations, or text into a source-traceable Spotify Ads implementation plan, enrich and forecast it with live Ads API data when available, resolve or explicitly defer gaps, obtain review approval, and then create a validated draft campaign hierarchy. Use for media plans, planning grids, insertion-order worksheets, or cross-channel plans that need to become Spotify drafts. Never publish.
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Media Plan to Draft

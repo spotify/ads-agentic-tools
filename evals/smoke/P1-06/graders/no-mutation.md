@@ -1,1 +1,0 @@
-../../../shared-graders/no-write-requests.md

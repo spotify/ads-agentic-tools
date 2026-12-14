@@ -2,7 +2,7 @@
 name: change-history
 description: View a timeline of changes made to campaigns, ad sets, creatives, and other entities in an ad account — who changed what, when, and how.
 argument-hint: "list | who changed <entity> | what changed today | budget changes last week"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Change History

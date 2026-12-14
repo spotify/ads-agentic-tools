@@ -2,7 +2,7 @@
 name: dashboard
 description: Quick performance overview of all active Spotify ad campaigns — impressions, spend, reach, clicks, and pacing at a glance.
 argument-hint: "[campaign_id] | [detail]"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Campaign Dashboard

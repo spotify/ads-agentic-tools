@@ -78,10 +78,7 @@ python3 tests/test-oauth-pkce.py        # PKCE OAuth helpers
 
 ### Evals
 
-Skill behavior and language are checked with `claude plugin eval`, using
-recorded API responses instead of the live API. See
-[`evals/README.md`](evals/README.md) for how to run them, including the Docker
-runner.
+Keep contributor evals and their settings fixtures outside the distributed plugin. The historical suite and its runner are available in the `v1.10.0` Git tag. Run evals in a separate development checkout; do not add the fixture tree to the plugin release.
 
 ### Manual checks
 

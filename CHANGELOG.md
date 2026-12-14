@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Claude Code invokes the token hook with `bash` and a fixed script path under `${CLAUDE_PLUGIN_ROOT}`. Skills no longer pre-authorize unrestricted Bash.
+- The token hook refreshes PKCE credentials in settings but never approves or rewrites a shell command. It stops calls on refresh failures and warns about missing attribution headers instead of reading the session transcript and adding headers.
+- The plugin no longer ships the contributor eval suite or its settings fixtures. The offline regression tests remain included.
+
 ## [1.10.0] - 2026-11-17
 
 ### Added
