@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- The token-refresh hook no longer approves or rewrites commands. It stops any Spotify Ads API call missing the `X-Spotify-Ads-Sdk` or `X-Spotify-Ads-Skill` header, on every platform, and the stop reason gives the exact headers to add or points to `api-request.sh`. It no longer adds headers itself, so values ending in `-inferred` stop appearing. After a refresh it still updates the settings file, which the request wrapper reads on every call, and it stops a command that carries the old token inline instead of swapping in the new one. All other Bash calls now go through the user's normal permission settings
 - The Claude Code hook config names `hooks/check-token.sh` by a fixed `${CLAUDE_PLUGIN_ROOT}` path instead of falling back through `CODEX_PLUGIN_ROOT` and the current directory. Codex keeps its own hook config
 
 ## [1.10.0] - 2026-11-17

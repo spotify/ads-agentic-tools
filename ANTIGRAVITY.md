@@ -53,7 +53,7 @@ eval $(api --env)   # sets TOKEN, AD_ACCOUNT_ID, BASE_URL, SDK_HEADER, SKILL_HEA
 curl -s -H "Authorization: Bearer $TOKEN" -H "$SDK_HEADER" -H "$SKILL_HEADER" ...
 ```
 
-Do not hand-write curl to `api-partner.spotify.com` without both headers. Antigravity's PreToolUse contract cannot rewrite a command, so unlike Claude Code and Codex the hook cannot add missing headers for you. It will only warn, and the request stays unattributable.
+Do not hand-write curl to `api-partner.spotify.com` without both headers. The hook stops any Ads API call that lacks either one and explains how to resend it.
 
 ## Token Expiry
 
