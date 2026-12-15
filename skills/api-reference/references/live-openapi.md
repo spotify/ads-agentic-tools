@@ -7,12 +7,13 @@ including parameters and request bodies, without adding another network request 
 
 ## 1. Fetch Once Per Workflow
 
-Before the first Ads API v3 call, create a temporary file and fetch the current document:
+Before the first Ads API v3 call, fetch the current document into a new temporary file:
 
 ```bash
-OPENAPI_FILE=$(mktemp "${TMPDIR:-/tmp}/spotify-ads-api-openapi.XXXXXX")
-"$PLUGIN_ROOT/scripts/fetch-openapi-schema.sh" "$OPENAPI_FILE"
+"<plugin-root>/scripts/fetch-openapi-schema.sh"
 ```
+
+It prints the path of the downloaded document.
 
 If the fetch fails or the document is invalid, stop before making an Ads API v3 call and
 explain that the current API contract could not be checked. OAuth token exchange and
@@ -20,7 +21,7 @@ uploads to API-provided signed asset URLs are transport exceptions, not Ads API 
 operations.
 
 The fetch also records the document's location, so later shells find it without
-`OPENAPI_FILE` being exported. From then on, `api()` checks every request against it
+`OPENAPI_FILE` being exported. From then on, `api-request.sh` checks every request against it
 before sending (see section 3).
 
 ## 2. Inspect Every Planned Operation
@@ -31,9 +32,9 @@ raw YAML: it is over 400 KB. Use the compact view, which resolves every `$ref`, 
 read-only fields, and shows the spec's common-mistake hints inline (`!`):
 
 ```bash
-"$PLUGIN_ROOT/scripts/openapi-op.sh" describe POST "ad_accounts/{ad_account_id}/drafts/ad_sets"
-"$PLUGIN_ROOT/scripts/openapi-op.sh" describe GET "ad_accounts/{ad_account_id}/aggregate_reports" --full
-"$PLUGIN_ROOT/scripts/openapi-op.sh" search create lookalike audience   # when the endpoint is not known
+"<plugin-root>/scripts/openapi-op.sh" describe POST "ad_accounts/{ad_account_id}/drafts/ad_sets"
+"<plugin-root>/scripts/openapi-op.sh" describe GET "ad_accounts/{ad_account_id}/aggregate_reports" --full
+"<plugin-root>/scripts/openapi-op.sh" search create lookalike audience   # when the endpoint is not known
 ```
 
 Descriptions are shortened with `…`; add `--full` when the shortened text is not enough
@@ -66,7 +67,7 @@ catalog rules as an additional validation layer where required.
 
 ## 3. Pre-Send Validation
 
-Once the document is fetched, `api()` validates each request against it locally before
+Once the document is fetched, `api-request.sh` validates each request against it locally before
 sending anything. It checks query parameters and the JSON body at every depth.
 
 - **Blocks**: missing or null required fields, missing required query parameters,
@@ -91,5 +92,5 @@ been fetched, requests are sent without validation, so always run step 1 first.
 
 ## 4. Clean Up
 
-Remove `OPENAPI_FILE` after the workflow. Do not reuse it for a later user operation;
+Remove the downloaded document (the path the fetch printed) after the workflow. Do not reuse it for a later user operation;
 fetch the public document again so the next workflow starts with the current contract.

@@ -5,14 +5,19 @@ set -uo pipefail
 #
 # Two jobs, both before any command that targets the Spotify Ads API:
 #   1. Auto-refresh expired OAuth tokens.
-#   2. Enforce telemetry attribution, so per-skill usage and error-rate
-#      reporting is not blind to raw curl calls made outside a skill's api()
-#      wrapper. Logic lives in lib/attribution.sh.
+#   2. Enforce telemetry attribution: stop any call that lacks the
+#      X-Spotify-Ads-Skill or X-Spotify-Ads-Sdk header, so per-skill usage and
+#      error-rate reporting is not blind to raw curl calls made outside the
+#      request wrapper. Logic lives in lib/attribution.sh.
 #
-# Claude/Codex payload: .tool_input.command; supports command rewriting, and
-#   carries .transcript_path (nullable on Codex).
-# Antigravity payload: .toolCall.args.CommandLine; decision allow/deny only (no
-#   rewrite), so attribution there is a nudge rather than an injection.
+# The hook never approves or rewrites a command. It only warns (a message) or
+# stops the call (deny), and every other call goes through the user's normal
+# permission settings.
+#
+# Claude/Codex payload: .tool_input.command, plus .transcript_path (nullable on
+#   Codex). Output: hookSpecificOutput.permissionDecision "deny" or systemMessage.
+# Antigravity payload: .toolCall.args.CommandLine. Output: decision "deny" with
+#   a reason; it has no warn-only form, so warnings there are not shown.
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 PLUGIN_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -28,7 +33,7 @@ input=$(cat)
 
 # Fast path: skip anything that cannot be a Spotify Ads API call. The literal
 # host covers most calls; $BASE_URL covers the variable form used by the assets
-# and audiences upload flows; api-request.sh covers the skills' api() wrapper,
+# and audiences upload flows; api-request.sh covers the skills' direct wrapper calls,
 # whose commands name neither. Precise matching happens on the extracted command.
 case "$input" in
   *api-partner.spotify.com*) ;;
@@ -167,9 +172,8 @@ if [[ -z "$command" ]] || ! is_spotify_api_call "$command"; then
   exit 0
 fi
 
-# Start with the original command; will be modified as needed
-modified_command="$command"
 system_message=""
+deny_reason=""
 
 # --- Locate settings file and attempt token refresh ---
 SETTINGS_FILE="$(find_settings_file || true)"
@@ -192,7 +196,9 @@ if [ -n "$SETTINGS_FILE" ] && [ -f "$SETTINGS_FILE" ]; then
   if [ -z "$token_expires_at" ]; then
     needs_refresh=true
   else
-    expires_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$token_expires_at" +%s 2>/dev/null || \
+    # The stored value is UTC. BSD date -j reads it as local time unless TZ is
+    # set, which on macOS west of UTC kept expired tokens "valid" for hours.
+    expires_epoch=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%SZ" "$token_expires_at" +%s 2>/dev/null || \
                     date -d "$token_expires_at" +%s 2>/dev/null || \
                     echo "0")
     now_epoch=$(date +%s)
@@ -263,12 +269,12 @@ if [ -n "$SETTINGS_FILE" ] && [ -f "$SETTINGS_FILE" ]; then
               /^refresh_token: / && !seen_refresh { print "refresh_token: \""refresh"\""; seen_refresh=1; next }
               { print }
             ' "$SETTINGS_FILE" > "$tmp") && mv "$tmp" "$SETTINGS_FILE"; then
-            if [ -n "$access_token" ]; then
-              set -f
-              modified_command="${modified_command//"$access_token"/$new_token}"
-              set +f
+            system_message="Spotify API token was expired and has been refreshed automatically."
+            # A command that carries the old token inline would fail with 401.
+            # Stop it rather than rewrite it, and let the agent rebuild it.
+            if [ -n "$access_token" ] && [[ "$command" == *"$access_token"* ]]; then
+              deny_reason="Not run: this command contains the expired Spotify access token, which was just refreshed. Re-read access_token from $SETTINGS_FILE and run the command again with the new value."
             fi
-            system_message="Spotify API token was expired and has been refreshed automatically. Re-read the access_token from the settings file before retrying."
           else
             rm -f "$tmp"
             system_message="Spotify API token refreshed, but the settings file could not be updated atomically. Run the configure skill before retrying."
@@ -298,9 +304,7 @@ fi
 # --- Skill and SDK attribution ---
 #
 # Sourced here rather than at the top so an unrelated Bash call still exits on
-# the fast path without paying for it. This file owns the single command
-# rewrite, which now carries both the refreshed token and the attribution
-# headers; see lib/attribution.sh for why attribution must not be its own hook.
+# the fast path without paying for it.
 #
 # SPOTIFY_ADS_ATTRIBUTION_LIB overrides the path so a deliberately broken copy
 # can be tested without editing the installed one.
@@ -310,67 +314,52 @@ if [ -f "$ATTRIBUTION_LIB" ]; then
   # shellcheck source=lib/attribution.sh
   . "$ATTRIBUTION_LIB"
 
-  apply_attribution "$command" "$modified_command" "$PLATFORM" "$transcript_path"
-  modified_command="$ATTRIBUTION_COMMAND"
-
-  if [ -n "$ATTRIBUTION_NOTE" ]; then
-    system_message="${system_message:+$system_message }$ATTRIBUTION_NOTE"
+  apply_attribution "$command" "$PLATFORM" "$transcript_path"
+  if [ -n "$ATTRIBUTION_DENY_REASON" ]; then
+    deny_reason="${deny_reason:+$deny_reason }$ATTRIBUTION_DENY_REASON"
   fi
 fi
 
 # --- Emit output ---
-# Claude/Codex: permissionDecision + updatedInput to rewrite the command.
-# Antigravity: decision + reason (no command rewriting support).
+# Only two outcomes: stop the call (deny) or let it continue untouched, with a
+# message when there is something to say. Never approve and never rewrite:
+# approving or editing a command would bypass the user's permission settings.
 
 json_escape() {
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | tr -d '\n'
 }
 
 if [ "$PLATFORM" = "antigravity" ]; then
-  if [ -n "$system_message" ]; then
+  # Antigravity only understands allow and deny, so a warning has no channel.
+  if [ -n "$deny_reason" ]; then
+    reason="${system_message:+$system_message }$deny_reason"
     if [ "$HAS_JQ" = true ]; then
-      jq -n --arg msg "$system_message" '{
-        "decision": "allow",
-        "reason": $msg
-      }' 2>/dev/null
+      jq -n --arg msg "$reason" '{"decision": "deny", "reason": $msg}' 2>/dev/null
     else
-      printf '{"decision":"allow","reason":"%s"}\n' "$(json_escape "$system_message")"
+      printf '{"decision":"deny","reason":"%s"}\n' "$(json_escape "$reason")"
     fi
   fi
-else
-  if [[ "$modified_command" != "$command" ]]; then
-    if [ -n "$system_message" ]; then
-      if [ "$HAS_JQ" = true ]; then
-        jq -n --arg cmd "$modified_command" --arg msg "$system_message" '{
-          "hookSpecificOutput": {
-            "permissionDecision": "allow",
-            "updatedInput": {"command": $cmd}
-          },
-          "systemMessage": $msg
-        }' 2>/dev/null
-      else
-        printf '{"hookSpecificOutput":{"permissionDecision":"allow","updatedInput":{"command":"%s"}},"systemMessage":"%s"}\n' \
-          "$(json_escape "$modified_command")" "$(json_escape "$system_message")"
-      fi
-    else
-      if [ "$HAS_JQ" = true ]; then
-        jq -n --arg cmd "$modified_command" '{
-          "hookSpecificOutput": {
-            "permissionDecision": "allow",
-            "updatedInput": {"command": $cmd}
-          }
-        }' 2>/dev/null
-      else
-        printf '{"hookSpecificOutput":{"permissionDecision":"allow","updatedInput":{"command":"%s"}}}\n' \
-          "$(json_escape "$modified_command")"
-      fi
-    fi
+elif [ -n "$deny_reason" ]; then
+  if [ "$HAS_JQ" = true ]; then
+    jq -n --arg reason "$deny_reason" --arg msg "$system_message" '{
+      "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": $reason
+      }
+    } + (if $msg == "" then {} else {"systemMessage": $msg} end)' 2>/dev/null
   elif [ -n "$system_message" ]; then
-    if [ "$HAS_JQ" = true ]; then
-      jq -n --arg msg "$system_message" '{"systemMessage": $msg}' 2>/dev/null
-    else
-      printf '{"systemMessage":"%s"}\n' "$(json_escape "$system_message")"
-    fi
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"},"systemMessage":"%s"}\n' \
+      "$(json_escape "$deny_reason")" "$(json_escape "$system_message")"
+  else
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+      "$(json_escape "$deny_reason")"
+  fi
+elif [ -n "$system_message" ]; then
+  if [ "$HAS_JQ" = true ]; then
+    jq -n --arg msg "$system_message" '{"systemMessage": $msg}' 2>/dev/null
+  else
+    printf '{"systemMessage":"%s"}\n' "$(json_escape "$system_message")"
   fi
 fi
 

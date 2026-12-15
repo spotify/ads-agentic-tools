@@ -1,11 +1,6 @@
 # Example: Full Campaign Setup Flow
 
-These examples use the shared request helper, which loads settings and injects authentication and attribution headers:
-
-```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" api-reference "$@"; }
-```
+These examples use the shared request wrapper, which loads settings and injects authentication and attribution headers. `api` below is shorthand for `"<plugin-root>/scripts/api-request.sh" api-reference`: run that full command each time, with `<plugin-root>` replaced by the plugin root given in the api-reference SKILL.md, and do not define it as a shell function.
 
 This example shows the complete sequence of API calls to create a campaign, ad set, and ad.
 

@@ -97,36 +97,6 @@ assert_eq "sequential update: token_expires_at" 'token_expires_at: "2026-12-31T2
 assert_eq "sequential update: refresh_token" 'refresh_token: "new_refresh"' "$(grep '^refresh_token:' "$f")"
 
 # ============================================================
-# Token substitution in command (set -f glob protection)
-# ============================================================
-
-echo ""
-echo "=== token substitution ==="
-
-do_substitution() {
-  local modified_command="$1" access_token="$2" new_token="$3"
-  set -f
-  modified_command="${modified_command//"$access_token"/$new_token}"
-  set +f
-  echo "$modified_command"
-}
-
-result=$(do_substitution "curl -H 'Bearer abc123' https://api.example.com" "abc123" "xyz789")
-assert_eq "normal substitution" "curl -H 'Bearer xyz789' https://api.example.com" "$result"
-
-result=$(do_substitution "curl -H 'Bearer to*ken' https://api.example.com" "to*ken" "new_token")
-assert_eq "star in token" "curl -H 'Bearer new_token' https://api.example.com" "$result"
-
-result=$(do_substitution "curl -H 'Bearer to?ken' https://api.example.com" "to?ken" "new_token")
-assert_eq "question mark in token" "curl -H 'Bearer new_token' https://api.example.com" "$result"
-
-result=$(do_substitution "curl -H 'Bearer to[k]en' https://api.example.com" "to[k]en" "new_token")
-assert_eq "brackets in token" "curl -H 'Bearer new_token' https://api.example.com" "$result"
-
-result=$(do_substitution "curl -H 'Bearer a*b?c[d]' https://api.example.com" 'a*b?c[d]' "safe_token")
-assert_eq "combined glob chars" "curl -H 'Bearer safe_token' https://api.example.com" "$result"
-
-# ============================================================
 # get_setting (YAML frontmatter parsing)
 # ============================================================
 
@@ -231,30 +201,10 @@ if command -v jq &>/dev/null; then
   assert_eq "Codex hook uses installed plugin root" 'bash "${PLUGIN_ROOT}/hooks/check-token.sh"' "$codex_hook_command"
   assert_eq "Codex hook has no cwd fallback" "false" "$([[ "$codex_hook_command" == *':-.'* ]] && echo true || echo false)"
 
-  # Antigravity: decision + reason
-  json=$(jq -n --arg msg "token refreshed" '{
-    "decision": "allow",
-    "reason": $msg
-  }')
-  assert_eq "antigravity has decision" "allow" "$(echo "$json" | jq -r '.decision')"
-  assert_eq "antigravity has reason" "token refreshed" "$(echo "$json" | jq -r '.reason')"
-
-  # Claude/Codex: rewrite with system message
-  json=$(jq -n --arg cmd "curl -H 'Bearer new' https://api.example.com" --arg msg "token refreshed" '{
-    "hookSpecificOutput": {
-      "permissionDecision": "allow",
-      "updatedInput": {"command": $cmd}
-    },
-    "systemMessage": $msg
-  }')
-  assert_eq "claude rewrite has permissionDecision" "allow" "$(echo "$json" | jq -r '.hookSpecificOutput.permissionDecision')"
-  assert_eq "claude rewrite has updatedInput.command" "curl -H 'Bearer new' https://api.example.com" "$(echo "$json" | jq -r '.hookSpecificOutput.updatedInput.command')"
-  assert_eq "claude rewrite has systemMessage" "token refreshed" "$(echo "$json" | jq -r '.systemMessage')"
-
-  # Claude/Codex: system message only (no rewrite)
-  json=$(jq -n --arg msg "no refresh creds" '{"systemMessage": $msg}')
-  assert_eq "system-message-only has systemMessage" "no refresh creds" "$(echo "$json" | jq -r '.systemMessage')"
-  assert_eq "system-message-only has no hookSpecificOutput" "null" "$(echo "$json" | jq -r '.hookSpecificOutput')"
+  claude_hook_command=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$PWD/.claude-plugin/hooks.json")
+  assert_eq "Claude hook names the script by a fixed path" 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/check-token.sh"' "$claude_hook_command"
+  assert_eq "no hook config approves or rewrites commands" "0" \
+    "$(grep -c -E '"(allow|updatedInput)"' "$PWD/hooks/check-token.sh")"
 
 else
   echo "  SKIP: jq not available, skipping hook JSON output tests"
@@ -297,57 +247,6 @@ assert_eq "\$SDK_HEADER variable counts as attributed" "yes" \
   "$(yn has_sdk_attribution 'curl -H "$SDK_HEADER" https://x')"
 assert_eq "bare curl has no SDK attribution" "no" \
   "$(yn has_sdk_attribution 'curl -s https://api-partner.spotify.com/ads/v3/x')"
-
-echo "=== attribution: curl word boundaries ==="
-
-assert_eq "slash is a boundary"        "yes" "$(yn is_word_boundary '/')"
-assert_eq "space is a boundary"        "yes" "$(yn is_word_boundary ' ')"
-assert_eq "empty is a boundary"        "yes" "$(yn is_word_boundary '')"
-assert_eq "letter is not a boundary"   "no"  "$(yn is_word_boundary 'y')"
-assert_eq "hyphen is not a boundary"   "no"  "$(yn is_word_boundary '-')"
-
-echo "=== attribution: curl injection ==="
-
-H="-H 'X-Test: v'"
-assert_eq "single curl is rewritten" \
-  "curl -H 'X-Test: v' -s https://api-partner.spotify.com/x" \
-  "$(inject_curl_args 'curl -s https://api-partner.spotify.com/x' "$H")"
-assert_eq "curl-config is left alone" \
-  "curl-config --version; curl -H 'X-Test: v' -s https://x" \
-  "$(inject_curl_args 'curl-config --version; curl -s https://x' "$H")"
-assert_eq "mycurl is left alone" \
-  "mycurl foo; curl -H 'X-Test: v' -s https://x" \
-  "$(inject_curl_args 'mycurl foo; curl -s https://x' "$H")"
-assert_eq "absolute path to curl is rewritten" \
-  "/usr/bin/curl -H 'X-Test: v' -s https://x" \
-  "$(inject_curl_args '/usr/bin/curl -s https://x' "$H")"
-assert_eq "both curls in a chain are rewritten" "2" \
-  "$(inject_curl_args 'curl -s https://a && curl -s https://b' "$H" | grep -o "X-Test: v" | wc -l | tr -d ' ')"
-assert_eq "curl inside a single-quoted body is data, not a command" "1" \
-  "$(inject_curl_args "curl -d '{\"n\":\"how to curl\"}' https://x" "$H" | grep -o "X-Test: v" | wc -l | tr -d ' ')"
-body_out=$(inject_curl_args "curl -d '{\"n\":\"how to curl\"}' https://x" "$H")
-assert_eq "body containing curl is preserved verbatim" "yes" \
-  "$(contains '{"n":"how to curl"}' "$body_out")"
-inject_curl_args 'python3 -c "urlopen(...)"' "$H" >/dev/null
-assert_eq "returns non-zero when there is no curl to rewrite" "1" "$?"
-
-# Word-splitting is the thing that actually matters, so execute the result
-# against a stub curl and inspect argv rather than trusting the string shape.
-ATTR_STUB="$TMPDIR/stub-bin"
-mkdir -p "$ATTR_STUB"
-printf '#!/bin/bash\nfor a in "$@"; do printf "ARG[%%s]\\n" "$a"; done\n' > "$ATTR_STUB/curl"
-chmod +x "$ATTR_STUB/curl"
-
-multiline=$(printf 'curl -s -X POST \\\n  -H "Authorization: Bearer T" \\\n  -d %s{"name":"x"}%s \\\n  "https://api-partner.spotify.com/ads/v3/x"' "'" "'")
-assert_eq "multi-line fixture really has continuations" "3" \
-  "$(printf '%s' "$multiline" | grep -c '\\$')"
-argv=$(PATH="$ATTR_STUB:$PATH" bash -c "$(inject_curl_args "$multiline" "$H")" 2>&1)
-assert_eq "injected header arrives as one argv entry" "yes" \
-  "$(contains 'ARG[X-Test: v]' "$argv")"
-assert_eq "multi-line rewrite adds no stray single-space argument" "no" \
-  "$(contains 'ARG[ ]' "$argv")"
-assert_eq "request body survives as one argv entry" "yes" \
-  "$(contains 'ARG[{"name":"x"}]' "$argv")"
 
 echo "=== attribution: known-skill validation ==="
 
@@ -407,41 +306,56 @@ attr_version=$(grep '"version"' "$ATTR_REPO_ROOT/.claude-plugin/plugin.json" | h
 write_tr '{"skill":"spotify-ads-api:campaigns"}'
 bare='curl -s https://api-partner.spotify.com/ads/v3/ad_accounts/x/campaigns'
 
-apply_attribution "$bare" "$bare" claude "$TR"
-assert_eq "inferred skill header is injected with the -inferred suffix" "yes" \
-  "$(contains 'X-Spotify-Ads-Skill: campaigns-inferred' "$ATTRIBUTION_COMMAND")"
-assert_eq "deterministic SDK header is injected" "yes" \
-  "$(contains "X-Spotify-Ads-Sdk: claude-code-plugin/$attr_version" "$ATTRIBUTION_COMMAND")"
-assert_eq "the note names the injected value" "yes" \
-  "$(contains 'campaigns-inferred' "$ATTRIBUTION_NOTE")"
-
-apply_attribution "$ATTRIBUTION_COMMAND" "$ATTRIBUTION_COMMAND" claude "$TR"
-assert_eq "re-running on its own output changes nothing" "" "$ATTRIBUTION_NOTE"
+apply_attribution "$bare" claude "$TR"
+assert_eq "a bare curl is stopped" "yes" "$(contains 'Not run' "$ATTRIBUTION_DENY_REASON")"
+assert_eq "the reason names both missing headers" "yes" \
+  "$(contains 'X-Spotify-Ads-Sdk and X-Spotify-Ads-Skill headers' "$ATTRIBUTION_DENY_REASON")"
+assert_eq "the reason gives the exact SDK header" "yes" \
+  "$(contains "X-Spotify-Ads-Sdk: claude-code-plugin/$attr_version" "$ATTRIBUTION_DENY_REASON")"
+assert_eq "the reason suggests the inferred skill" "yes" \
+  "$(contains "X-Spotify-Ads-Skill: campaigns'" "$ATTRIBUTION_DENY_REASON")"
+assert_eq "the reason points at the wrapper" "yes" \
+  "$(contains 'api-request.sh' "$ATTRIBUTION_DENY_REASON")"
 
 attributed='curl -H "X-Spotify-Ads-Sdk: x/1" -H "X-Spotify-Ads-Skill: campaigns" https://api-partner.spotify.com/ads/v3/x'
-apply_attribution "$attributed" "$attributed" claude "$TR"
-assert_eq "an already-attributed command is untouched" "$attributed" "$ATTRIBUTION_COMMAND"
-assert_eq "an already-attributed command produces no note" "" "$ATTRIBUTION_NOTE"
+apply_attribution "$attributed" claude "$TR"
+assert_eq "an attributed command is not stopped" "" "$ATTRIBUTION_DENY_REASON"
 
-apply_attribution "$bare" "$bare" antigravity "$TR"
-assert_eq "Antigravity gets no rewrite" "$bare" "$ATTRIBUTION_COMMAND"
-assert_eq "Antigravity gets a nudge instead" "yes" \
-  "$(contains 'cannot attribute it to a skill' "$ATTRIBUTION_NOTE")"
+skill_only='curl -H "X-Spotify-Ads-Skill: campaigns" https://api-partner.spotify.com/ads/v3/x'
+apply_attribution "$skill_only" claude "$TR"
+assert_eq "a missing SDK header alone still stops the call" "yes" \
+  "$(contains 'no X-Spotify-Ads-Sdk header' "$ATTRIBUTION_DENY_REASON")"
+
+wrapper='"/p/scripts/api-request.sh" campaigns GET "ad_accounts/{ad_account_id}/campaigns"'
+apply_attribution "$wrapper" claude "$TR"
+assert_eq "a wrapper call is not stopped" "" "$ATTRIBUTION_DENY_REASON"
+
+apply_attribution "$bare" antigravity "$TR"
+assert_eq "Antigravity calls are stopped too" "yes" "$(contains 'Not run' "$ATTRIBUTION_DENY_REASON")"
+
+# The SDK value follows the platform the hook detected, not stray markers that
+# the hook process inherited from a parent shell.
+PROJECT_DIR="$ATTR_PROJECT"
+mkdir -p "$ATTR_PROJECT/.codex" "$ATTR_PROJECT/.agents"
+cp "$ATTR_PROJECT/.claude/spotify-ads-api.local.md" "$ATTR_PROJECT/.codex/"
+cp "$ATTR_PROJECT/.claude/spotify-ads-api.local.md" "$ATTR_PROJECT/.agents/"
+CLAUDECODE=1 apply_attribution "$bare" codex "$TR"
+assert_eq "Codex suggests the Codex SDK header despite an inherited CLAUDECODE" "yes" \
+  "$(contains "X-Spotify-Ads-Sdk: codex-plugin/$attr_version" "$ATTRIBUTION_DENY_REASON")"
+CLAUDECODE=1 apply_attribution "$bare" antigravity "$TR"
+assert_eq "Antigravity suggests the Antigravity SDK header" "yes" \
+  "$(contains "X-Spotify-Ads-Sdk: antigravity-cli-plugin/$attr_version" "$ATTRIBUTION_DENY_REASON")"
+unset PROJECT_DIR
 
 write_tr '{"noise":"nothing to infer"}'
-apply_attribution "$bare" "$bare" claude "$TR"
-assert_eq "no inference means no invented skill header" "no" \
-  "$(contains 'X-Spotify-Ads-Skill' "$ATTRIBUTION_COMMAND")"
-assert_eq "no inference still backfills the SDK header" "yes" \
-  "$(contains 'X-Spotify-Ads-Sdk' "$ATTRIBUTION_COMMAND")"
-assert_eq "no inference produces the nudge" "yes" \
-  "$(contains 'cannot attribute it to a skill' "$ATTRIBUTION_NOTE")"
+apply_attribution "$bare" claude "$TR"
+assert_eq "no inference leaves a placeholder, not an invented skill" "yes" \
+  "$(contains '<name of the skill you are running>' "$ATTRIBUTION_DENY_REASON")"
 
 nocurl='python3 -c "urlopen(1)" # api-partner.spotify.com'
-apply_attribution "$nocurl" "$nocurl" claude "$TR"
-assert_eq "a command with no curl is not rewritten" "$nocurl" "$ATTRIBUTION_COMMAND"
-assert_eq "a command with no curl still gets the nudge" "yes" \
-  "$(contains 'api() helper' "$ATTRIBUTION_NOTE")"
+apply_attribution "$nocurl" claude "$TR"
+assert_eq "a non-curl client without headers is stopped" "yes" \
+  "$(contains 'Not run' "$ATTRIBUTION_DENY_REASON")"
 
 unset CLAUDE_PROJECT_DIR
 
@@ -485,7 +399,9 @@ if command -v jq &>/dev/null; then
   assert_eq "rotated access token stored" 'access_token: "new_access"' "$(grep '^access_token:' "$project/.codex/spotify-ads-api.local.md")"
   assert_eq "rotated refresh token stored" 'refresh_token: "rotated_refresh"' "$(grep '^refresh_token:' "$project/.codex/spotify-ads-api.local.md")"
   assert_eq "refreshed settings created mode 600" "600" "$(stat -f '%Lp' "$project/.codex/spotify-ads-api.local.md" 2>/dev/null || stat -c '%a' "$project/.codex/spotify-ads-api.local.md")"
-  assert_contains "Codex command rewritten" "Bearer new_access" "$(echo "$output" | jq -r '.hookSpecificOutput.updatedInput.command')"
+  assert_eq "command with the old token is stopped" "deny" "$(echo "$output" | jq -r '.hookSpecificOutput.permissionDecision')"
+  assert_contains "stop reason says to re-read the token" "Re-read access_token" "$(echo "$output" | jq -r '.hookSpecificOutput.permissionDecisionReason')"
+  assert_eq "command is never rewritten" "null" "$(echo "$output" | jq -r '.hookSpecificOutput.updatedInput')"
 
   rm -f "$TMPDIR/python-called"
   project="$TMPDIR/pkce-retain"
@@ -514,15 +430,25 @@ if command -v jq &>/dev/null; then
   output=$(run_codex_hook "$project" '{}')
   assert_contains "expired legacy token requires PKCE" "cannot refresh without reauthorization" "$(echo "$output" | jq -r '.systemMessage')"
 
+  # An expiry minutes in the past must refresh in every local time zone. BSD
+  # date read the stored UTC value as local time, so behind UTC it looked valid.
+  rm -f "$TMPDIR/python-called"
+  project="$TMPDIR/pkce-recent-expiry"
+  mkdir -p "$project/.codex"
+  recent=$(date -u -v-10M +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -d "-10 minutes" +"%Y-%m-%dT%H:%M:%SZ")
+  printf '%s\n' 'access_token: "old_access"' 'refresh_token: "old_refresh"' "token_expires_at: \"$recent\"" 'client_id: "team_client"' 'auth_flow: "authorization_code_pkce"' > "$project/.codex/spotify-ads-api.local.md"
+  TZ=America/Los_Angeles run_codex_hook "$project" '{"access_token":"new_access","expires_in":3600}' >/dev/null
+  assert_eq "a token expired 10 minutes ago refreshes west of UTC" "invoked" "$(cat "$TMPDIR/python-called" 2>/dev/null)"
+
   project="$TMPDIR/pkce-invalid"
   mkdir -p "$project/.codex"
   printf '%s\n' 'access_token: "old_access"' 'refresh_token: "bad_refresh"' 'token_expires_at: "2020-01-01T00:00:00Z"' 'client_id: "team_client"' 'auth_flow: "authorization_code_pkce"' > "$project/.codex/spotify-ads-api.local.md"
   output=$(run_codex_hook "$project" '{}' invalid)
   assert_contains "invalid grant requests reauthorization" "invalid_grant" "$(echo "$output" | jq -r '.systemMessage')"
 
-  # Skills call the API through api() -> scripts/api-request.sh, so the command
+  # Skills call scripts/api-request.sh directly, so the command
   # names neither the host nor $BASE_URL. The hook must still refresh.
-  API_CMD='api() { "$PLUGIN_ROOT/scripts/api-request.sh" campaigns "$@"; }; api GET "ad_accounts/{ad_account_id}/campaigns?limit=5"'
+  API_CMD='"/opt/plugin/scripts/api-request.sh" campaigns GET "ad_accounts/{ad_account_id}/campaigns?limit=5"'
   run_api_hook() {
     local project="$1" platform_var="$2" payload marker
     if [ "$platform_var" = "antigravity" ]; then
@@ -567,8 +493,7 @@ if command -v jq &>/dev/null; then
     assert_eq "api() wrapper call refreshes ($dir)" "invoked" "$(cat "$TMPDIR/python-called" 2>/dev/null)"
     assert_eq "api() wrapper call stores token ($dir)" 'access_token: "api_access"' "$(grep '^access_token:' "$project/$dir/spotify-ads-api.local.md")"
     if [ "$dir" = .agents ]; then
-      assert_eq "Antigravity api() refresh allows" "allow" "$(echo "$output" | jq -r '.decision')"
-      assert_contains "Antigravity api() refresh gives reason" "refreshed automatically" "$(echo "$output" | jq -r '.reason')"
+      assert_eq "Antigravity api() refresh prints nothing" "" "$output"
     else
       assert_contains "api() refresh tells agent ($dir)" "refreshed automatically" "$(echo "$output" | jq -r '.systemMessage')"
     fi
@@ -603,7 +528,7 @@ if command -v jq &>/dev/null; then
   assert_eq "uv fallback invoked" "invoked" "$(cat "$TMPDIR/uv-called")"
   assert_eq "uv refresh token passed on stdin" "old_refresh" "$(cat "$TMPDIR/uv-refresh-input")"
   assert_eq "uv fallback stores access token" 'access_token: "uv_access"' "$(grep '^access_token:' "$project/.codex/spotify-ads-api.local.md")"
-  assert_contains "uv fallback rewrites command" "Bearer uv_access" "$(echo "$output" | jq -r '.hookSpecificOutput.updatedInput.command')"
+  assert_eq "uv fallback stops the stale command" "deny" "$(echo "$output" | jq -r '.hookSpecificOutput.permissionDecision')"
 else
   echo "  SKIP: jq not available, skipping PKCE hook integration tests"
 fi

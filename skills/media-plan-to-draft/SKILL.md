@@ -1,7 +1,7 @@
 ---
 name: media-plan-to-draft
 description: Turn advertiser or third-party media plans from spreadsheets, CSVs, PDFs, documents, presentations, or text into a source-traceable Spotify Ads implementation plan, enrich and forecast it with live Ads API data when available, resolve or explicitly defer gaps, obtain review approval, and then create a validated draft campaign hierarchy. Use for media plans, planning grids, insertion-order worksheets, or cross-channel plans that need to become Spotify drafts. Never publish.
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Media Plan to Draft
@@ -10,11 +10,11 @@ Convert a media plan into an approved Spotify Ads draft without treating the pla
 
 Read `references/intake-and-review-contract.md` before processing the plan.
 
-Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
 
-Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates, micro-amounts, draft VALIDATE/PUBLISH).
+Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates, micro-amounts, draft VALIDATE/PUBLISH).
 
 ## Authority Boundary
 
@@ -25,7 +25,7 @@ Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for AP
 
 ## Reuse Existing Skills
 
-Read and follow the current versions of these files from `$PLUGIN_ROOT` only when their phase is reached:
+Read and follow the current versions of these files from `<plugin-root>` only when their phase is reached:
 
 - `skills/campaign-strategy/SKILL.md` and its planning framework for structure, targeting, category lookup, product validation, and forecasts.
 - `skills/assets/SKILL.md` for asset discovery and metadata checks.

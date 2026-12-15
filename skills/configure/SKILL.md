@@ -2,14 +2,24 @@
 name: configure
 description: Configure Spotify Ads API credentials via OAuth 2.0 with PKCE or a direct token. Sets up authentication, ad account, and execution preferences.
 argument-hint: "[oauth [client_id] | token]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Write", "Edit", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(python3 \"${CLAUDE_PLUGIN_ROOT}/skills/configure/scripts/oauth-flow.py\" *)", "Bash(uv run \"${CLAUDE_PLUGIN_ROOT}/skills/configure/scripts/oauth-flow.py\" *)", "Bash(python3 \"${CLAUDE_PLUGIN_ROOT}/skills/configure/scripts/settings_file.py\" *)", "Bash(uv run \"${CLAUDE_PLUGIN_ROOT}/skills/configure/scripts/settings_file.py\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API Configuration
 
 Set up or update the plugin's local settings file for the active platform.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
+
+```bash
+"<plugin-root>/scripts/api-request.sh" configure GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
+```
+
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" configure`.
+
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
 
 ## Modes
 
@@ -42,13 +52,10 @@ Never substitute a plugin-global client ID; this plugin does not provide one.
 3. Prompt for `auto_execute` (default `false`). Remind the user that the exact
    loopback redirect URI above must already be registered, then run the helper.
    Pass the active settings path so tokens are written directly to a securely
-   created file and never enter captured stdout. On Antigravity, resolve
-   `PLUGIN_ROOT` to the plugin root (two directories above this skill) because
-   no plugin-root variable is set.
+   created file and never enter captured stdout.
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-$PWD}}"
-python3 "${PLUGIN_ROOT}/skills/configure/scripts/oauth-flow.py" \
+python3 "<plugin-root>/skills/configure/scripts/oauth-flow.py" \
   --client-id "<team_client_id>" \
   --settings-file "<active_settings_file>" \
   --auto-execute "<true_or_false>"
@@ -57,8 +64,7 @@ python3 "${PLUGIN_ROOT}/skills/configure/scripts/oauth-flow.py" \
 If `python3` is unavailable, try:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-$PWD}}"
-uv run "${PLUGIN_ROOT}/skills/configure/scripts/oauth-flow.py" \
+uv run "<plugin-root>/skills/configure/scripts/oauth-flow.py" \
   --client-id "<team_client_id>" \
   --settings-file "<active_settings_file>" \
   --auto-execute "<true_or_false>"
@@ -96,7 +102,7 @@ Do not read or print the pending file. Request the scoped workspace permission
 needed to run this token-free finalization command:
 
 ```bash
-python3 "${PLUGIN_ROOT}/skills/configure/scripts/settings_file.py" oauth-result \
+python3 "<plugin-root>/skills/configure/scripts/settings_file.py" oauth-result \
   --settings-file "<active_settings_file>" \
   --pending-token-file "<pending_token_file>"
 ```
@@ -105,15 +111,10 @@ On success the writer atomically installs the settings file and deletes the
 pending token file. If configuration is abandoned, delete that exact pending
 file after telling the user; it contains live OAuth tokens.
 
-5. Define the request wrapper, then discover and select the ad account:
-
-```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" configure "$@"; }
-```
+5. Discover and select the ad account:
 
 Before the first Ads API v3 call, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+`<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
    1. `api GET "businesses"`
    2. For each selected business, `api GET "businesses/<business_id>/ad_accounts"`
@@ -124,7 +125,7 @@ Before the first Ads API v3 call, read and follow
    Update `ad_account_id` atomically without printing tokens:
 
 ```bash
-python3 "${PLUGIN_ROOT}/skills/configure/scripts/settings_file.py" update-account \
+python3 "<plugin-root>/skills/configure/scripts/settings_file.py" update-account \
   --settings-file "<active_settings_file>" \
   --ad-account-id "<selected_ad_account_id>"
 ```
@@ -155,13 +156,13 @@ user to include the token in the slash command or paste it into the chat.
    leaves `refresh_token`, `token_expires_at`, and `client_id` empty.
 
 ```bash
-python3 "<absolute_plugin_root>/skills/configure/scripts/settings_file.py" direct-token \
+python3 "<plugin-root>/skills/configure/scripts/settings_file.py" direct-token \
   --settings-file "<absolute_active_settings_file>" \
   --prompt \
   --auto-execute "<true_or_false>"
 ```
 
-Resolve both absolute paths before presenting the command. If `python3` is
+Replace `<plugin-root>` and the settings path with absolute paths before presenting the command. If `python3` is
 unavailable, use `uv run` in place of `python3`. Wait for the user to confirm
 that the helper returned its token-free settings-file receipt before
 continuing.

@@ -5,7 +5,7 @@ description: This skill should be used when the user asks to "call the Spotify A
 
 # Spotify Ads API v3 Reference
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
 
 ## Overview
 
@@ -25,12 +25,17 @@ X-Spotify-Ads-Sdk: <sdk-product>/<version>
 X-Spotify-Ads-Skill: <skill-name>
 ```
 
-The request wrapper script (`scripts/api-request.sh`) injects these headers automatically. Skills define a local `api()` function that delegates to the wrapper:
+The request wrapper script (`scripts/api-request.sh`) injects these headers automatically. Skills call it directly:
+
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" <skill-name> "$@"; }
+"<plugin-root>/scripts/api-request.sh" <skill-name> GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
+
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" <skill-name>`.
 
 To set up authentication, run the configure skill (`/spotify-ads-api:configure` on Claude/Codex, `/configure` on Antigravity), which supports OAuth 2.0 with automatic token refresh, manual OAuth, or direct token input.
 
@@ -204,10 +209,9 @@ For changes to published campaigns, ad sets, or ads, first check whether a same-
 
 All skills use the request wrapper script (`scripts/api-request.sh`) which handles settings discovery, authentication, and tracking headers automatically:
 
-```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" <skill-name> "$@"; }
+Write `api` below as `"<plugin-root>/scripts/api-request.sh" <skill-name>`, one direct command per request:
 
+```bash
 # GET
 api GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 

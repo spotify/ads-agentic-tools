@@ -2,7 +2,7 @@
 name: bulk
 description: Stage batch changes to Spotify Ads API campaigns, ad sets, and ads through drafts by default — pause, resume, budgets, delivery, archive, creative, and tracking changes. Ad set and ad pause, resume, and delivery toggles are confirmed live writes because drafts cannot carry delivery; other live writes only when explicitly requested.
 argument-hint: "pause | resume | budget | delivery | archive | creative | tracking"
-allowed-tools: ["Read", "Bash", "AskUserQuestion"]
+allowed-tools: ["Read", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/api-request.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/openapi-op.sh\" *)", "Bash(\"${CLAUDE_PLUGIN_ROOT}/scripts/fetch-openapi-schema.sh\" *)", "Bash(curl *)", "Bash(jq *)", "Bash(date *)", "Bash(mktemp *)", "Bash(stat *)", "Bash(wc *)", "Bash(head *)", "Bash(tail *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(tr *)", "Bash(grep *)", "Bash(echo *)", "Bash(printf *)", "Bash(cat *)", "Bash(split *)", "Bash(basename *)", "Bash(dirname *)", "Bash(file *)", "AskUserQuestion"]
 ---
 
 # Spotify Ads API — Bulk Operations
@@ -11,18 +11,21 @@ Apply batch changes to multiple entities in a single workflow. Campaign hierarch
 
 ## Setup
 
-Set the plugin root and define the request wrapper:
+Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" bulk "$@"; }
+"<plugin-root>/scripts/api-request.sh" bulk GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
 ```
 
-Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
+In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" bulk`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
 
-Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (no DELETE on live entities, micro-amounts, retry safety).
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
+
+Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (no DELETE on live entities, micro-amounts, retry safety).
 
 To retrieve settings values (TOKEN, AD_ACCOUNT_ID, AUTO_EXECUTE, BASE_URL, SDK_HEADER, SKILL_HEADER, PLUGIN_VERSION) for use outside API calls, run `api --env`. The output is eval-safe, so `eval $(api --env)` assigns them all.
 
@@ -72,7 +75,7 @@ Ask the user to select entities. Support these selection formats:
 ### 3. Validate against ad product rules
 
 Before showing the final change summary, read and follow
-`$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch the live
+`<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch the live
 catalog once for the batch, fetch each current entity, resolve each distinct parent
 campaign once, and validate the final effective entities. Group validation by campaign
 and product instead of repeating catalog or campaign requests for every entity.

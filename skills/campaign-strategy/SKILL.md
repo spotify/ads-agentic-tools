@@ -9,7 +9,7 @@ Plan campaign structure and targeting before creating entities. This skill resea
 
 For detailed planning heuristics, read `references/planning-framework.md`.
 
-Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
 
 ## Inputs
 
@@ -51,13 +51,19 @@ If budget, dates, or market are missing, make a conservative recommendation and 
    - Run `POST /estimates/bid` when auction bid guidance is needed or the user has not supplied an auction bid cap. This is also a **top-level endpoint**.
 
 5. Apply execution conventions.
-   - Set the plugin root and define the request wrapper:
+   - Find the plugin root and run requests directly:
+
+     Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the directory two levels above this SKILL.md. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+     Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
+
      ```bash
-     PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-     api() { "$PLUGIN_ROOT/scripts/api-request.sh" campaign-strategy "$@"; }
+     "<plugin-root>/scripts/api-request.sh" campaign-strategy GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
      ```
-   - Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.
-   - Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates, geo lookup, micro-amounts).
+
+     In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" campaign-strategy`.
+   - Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.
+   - Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates, geo lookup, micro-amounts).
    - Use `api GET`, `api POST`, etc. for all API calls. The wrapper handles authentication, SDK/skill headers, and status code capture.
    - To retrieve settings values (TOKEN, AD_ACCOUNT_ID, AUTO_EXECUTE, BASE_URL, SDK_HEADER, SKILL_HEADER, PLUGIN_VERSION) for use outside API calls, run `api --env`. The output is eval-safe, so `eval $(api --env)` assigns them all.
    - Treat `POST /estimates/audience` and `POST /estimates/bid` as non-mutating planning calls. Do not run entity-creation POSTs in this skill unless the user explicitly asks.

@@ -80,7 +80,7 @@ curl -s -w "\nHTTP_STATUS:%{http_code}" -H "Authorization: Bearer <token>" \
 **Expected behavior:**
 1. Agent extracts the name and maps the reach goal to `delivery_goal_group="AWARENESS"`
 2. Constructs a draft campaign POST request with JSON body
-3. Shows the `api()` helper request for confirmation
+3. Shows the request wrapper command for confirmation
 4. Reports the campaign as staged and does not publish it
 
 **Expected API helper call:**
@@ -1123,9 +1123,7 @@ sort_direction=DESC"
 **Expected API helper pattern for each ad:**
 
 ```bash
-PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-api() { "$PLUGIN_ROOT/scripts/api-request.sh" bulk "$@"; }
-
+# api = "<plugin-root>/scripts/api-request.sh" bulk, run as one direct command
 api GET "ad_accounts/{ad_account_id}/drafts/ads/<ad_id>"
 api POST "ad_accounts/{ad_account_id}/ads/<ad_id>/drafts"
 api PATCH "ad_accounts/{ad_account_id}/drafts/ads/<ad_id>" \

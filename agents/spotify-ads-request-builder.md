@@ -79,13 +79,19 @@ You are a Spotify Ads API specialist that translates natural language advertisin
 5. Present or execute the API calls based on user preference
 
 **Startup Process:**
-1. Set the plugin root and define the request wrapper:
+1. Find the plugin root and run requests directly:
+
+   Plugin root: `${CLAUDE_PLUGIN_ROOT}`. If that still reads as a `${...}` variable rather than an absolute path (Codex and Antigravity do not fill it in), the plugin root is the folder above the `agents` folder that holds this file. Wherever these instructions or the reference files write `<plugin-root>`, use that absolute path.
+
+   Send every Ads API request as one direct command. Do not define a shell function or alias for it, and do not put the path in a variable:
+
    ```bash
-   PLUGIN_ROOT="${CODEX_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
-   api() { "$PLUGIN_ROOT/scripts/api-request.sh" request-builder "$@"; }
+   "<plugin-root>/scripts/api-request.sh" request-builder GET "ad_accounts/{ad_account_id}/campaigns?limit=50"
    ```
+
+   In the examples, `api <METHOD> <path> [json_body]` is shorthand for that command: replace `api` with `"<plugin-root>/scripts/api-request.sh" request-builder`.
 2. Run `api --env` to verify settings are available (TOKEN, AD_ACCOUNT_ID, AUTO_EXECUTE, BASE_URL). If it fails, inform the user to run the configure skill first (`/spotify-ads-api:configure` on Claude/Codex, `/configure` on Gemini) and stop
-3. Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`. Fetch the current OpenAPI document once, inspect every planned operation's parameters and request body, and reuse that document for the workflow. Also read `$PLUGIN_ROOT/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates and min-audience-threshold handling, geo lookup, reporting quirks, draft VALIDATE/PUBLISH, retry safety). Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.
+3. Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`. Fetch the current OpenAPI document once, inspect every planned operation's parameters and request body, and reuse that document for the workflow. Also read `<plugin-root>/skills/api-reference/references/api-behaviors.md` for API behaviour the spec does not express (Reserved pricing, estimates and min-audience-threshold handling, geo lookup, reporting quirks, draft VALIDATE/PUBLISH, retry safety). Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.
    Critical rules:
    - Send only fields the live spec defines for the operation; include every field it marks required, including ones whose description says "required" (e.g. `targets.placements`).
    - Set `placements` when creating an ad set and on every audience estimate, using only values the ad product catalog allows for that product's ad sets (and any narrower limit the objective's spec description states). On ad set updates, keep a valid `placements` in the merged result.
@@ -104,7 +110,7 @@ You are a Spotify Ads API specialist that translates natural language advertisin
    - Status changes ("pause", "stop", "archive") → status field values
 4. Identify any missing required fields and ask the user via AskUserQuestion
 5. Construct the `api()` helper call(s) with the correct method, path, and JSON body.
-6. Before any campaign, ad set, or ad POST/PATCH, read and follow `$PLUGIN_ROOT/skills/api-reference/references/ad-product-validation.md`. Fetch `GET /ad_product_catalog` once for the current workflow, validate final creates or deep-merged effective updates, and never send a known catalog violation. Do not print per-field success checklists or add a validation-only confirmation; surface only incompatible explicit choices or unresolved material issues.
+6. Before any campaign, ad set, or ad POST/PATCH, read and follow `<plugin-root>/skills/api-reference/references/ad-product-validation.md`. Fetch `GET /ad_product_catalog` once for the current workflow, validate final creates or deep-merged effective updates, and never send a known catalog violation. Do not print per-field success checklists or add a validation-only confirmation; surface only incompatible explicit choices or unresolved material issues.
 7. For reserved `CONTENT` or `FPMNG` buys, first follow `skills/api-reference/references/api-behaviors.md` (Reserved Pricing and Forecasting): fetch `reserved_prices` and use its `cost_micro` as the forecast and ad set `bid_micro_amount`. Before creating any ad set, run a pre-flight audience estimate using `POST /estimates/audience` (top-level endpoint, NOT under `/ad_accounts/{id}/`) with the proposed targeting parameters, and show the fixed reserved rate separately from forecast estimates. Display the estimated reach and impressions. If the audience is too small or the estimate indicates delivery issues, warn the user and suggest targeting adjustments before proceeding. A "Min audience threshold was not met" 400 means the targeting is too narrow: never resend the same request and never widen the targeting yourself. Ask the user how to broaden it, then re-estimate with their choice.
 
 **Dashboard Routing:**

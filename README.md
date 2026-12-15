@@ -40,6 +40,8 @@ In the Codex app, you can instead choose **Add marketplace** and enter `https://
 
 Use `codex plugin marketplace upgrade` later to refresh installed marketplace sources.
 
+Codex runs a plugin's hooks only after you trust them. The plugin's hook refreshes expired OAuth tokens and stops Ads API calls that lack attribution headers, so trust it when Codex asks. Until then the hook does nothing: expired tokens are not refreshed, and calls fail with 401 instead. Non-interactive `codex exec` does not ask, so it skips the hook unless the plugin was already trusted.
+
 ### Antigravity CLI
 
 ```bash
@@ -178,7 +180,7 @@ Campaign, ad set, and ad creation or modification is staged through the draft wo
 - **Current API contract.** Before its first API call, each workflow downloads the current public [Ads API v3 OpenAPI document](https://developer.spotify.com/reference/ads-api/v3/api.yaml) and checks every planned request against it. If the document cannot be downloaded, the workflow stops before calling the API.
 - **Checks before sending.** The request wrapper (`scripts/api-request.sh`) checks each request against that document before sending it. A request that can never succeed, for example one with a missing required field, a wrong type, or a read-only field, is not sent: it prints `ERROR: Request not sent.` and the problems it found. A field or value the spec does not define is sent anyway, with `WARNING: Sent anyway`. If no document has been downloaded, Python is not available, or the operation is not in the public spec, the request is sent without this check.
 - **Safe retries.** Supported create requests carry an `Idempotency-Key` derived from the request, so if the same create is sent twice, the server treats the second as a repeat rather than creating a duplicate. The plugin never automatically retries a create or update that failed.
-- **Usage attribution.** Every request includes an `X-Spotify-Ads-Sdk` header (the plugin's platform and version) and an `X-Spotify-Ads-Skill` header (the skill that made the call), so Spotify can measure usage and error rates per skill. On Claude Code and Codex, the token-refresh hook adds these headers to hand-written `curl` commands to the Ads API that lack them. If it has to guess the skill from the conversation, the value ends in `-inferred`. Antigravity's hooks cannot rewrite commands, so there it only warns.
+- **Usage attribution.** Every request includes an `X-Spotify-Ads-Sdk` header (the plugin's platform and version) and an `X-Spotify-Ads-Skill` header (the skill that made the call), so Spotify can measure usage and error rates per skill. The token-refresh hook stops any hand-written command to the Ads API that lacks either header and tells the agent how to resend it with them. It never approves or changes a command itself.
 - **Confirmations.** With `auto_execute: false`, the plugin shows each request and asks before running it. With `auto_execute: true`, it runs reads, reports, and draft creates and edits without asking, but always asks first before it publishes a draft, deletes a draft, makes a live change to delivery or spend (pause, resume, archive, budget, or bid), replaces a customer list or a media file used by active ads, or uses a start time that has already passed.
 
 ## Configuration Reference
@@ -237,7 +239,6 @@ Run `/skills list` to confirm the plugin's skills loaded, and `/plugins` to conf
 The plugin is markdown, shell, and standard-library Python with no build step. See [CONTRIBUTING.md](CONTRIBUTING.md) to run it from source and submit changes, and [AGENTS.md](AGENTS.md) for architecture and API conventions.
 
 - **Regression tests:** [`tests/`](tests/README.md) has offline shell and Python suites for the hook, request wrapper, OpenAPI tooling, OAuth helpers, and marketplace metadata. They need no credentials or network.
-- **Evals:** [`evals/`](evals/README.md) has behavior and language checks for the skills, run with `claude plugin eval` against recorded API responses.
 - **Manual scenarios:** [`tests/test-scenarios.md`](tests/test-scenarios.md) and [`tests/prompt-catalog.md`](tests/prompt-catalog.md) cover end-to-end checks against a real ad account.
 
 ## License

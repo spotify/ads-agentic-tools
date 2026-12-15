@@ -19,7 +19,7 @@ stale=$(git -C "$REPO_ROOT" grep -n -E "references/(endpoints|enums|schemas)\.md
 if [ -n "$stale" ]; then echo "FAIL: stale references:"; echo "$stale"; fail=1; fi
 
 for f in "$REPO_ROOT"/skills/*/SKILL.md; do
-  if ! grep -qF 'Before the first Ads API v3 call, read and follow `$PLUGIN_ROOT/skills/api-reference/references/live-openapi.md`.' "$f"; then
+  if ! grep -qF 'Before the first Ads API v3 call, read and follow `<plugin-root>/skills/api-reference/references/live-openapi.md`.' "$f"; then
     case "$f" in */configure/*|*/api-reference/*) continue ;; esac
     echo "FAIL: $f lacks live-openapi.md preflight"; fail=1
   fi
@@ -27,22 +27,22 @@ done
 
 BEHAVIORS='skills/api-reference/references/api-behaviors.md'
 for k in ads build-campaign drafts campaigns clone bulk report dashboard monitor export campaign-strategy media-plan-to-draft; do
-  if ! grep -qF "Also read \`\$PLUGIN_ROOT/$BEHAVIORS\`" "$REPO_ROOT/skills/$k/SKILL.md"; then
+  if ! grep -qF "Also read \`<plugin-root>/$BEHAVIORS\`" "$REPO_ROOT/skills/$k/SKILL.md"; then
     echo "FAIL: skills/$k/SKILL.md lacks api-behaviors.md pointer"; fail=1
   fi
 done
-if ! grep -qF "Also read \`\$PLUGIN_ROOT/$BEHAVIORS\`" "$REPO_ROOT/agents/spotify-ads-request-builder.md"; then
+if ! grep -qF "Also read \`<plugin-root>/$BEHAVIORS\`" "$REPO_ROOT/agents/spotify-ads-request-builder.md"; then
   echo "FAIL: request-builder agent lacks api-behaviors.md pointer"; fail=1
 fi
 grep -qF '`references/api-behaviors.md`' "$REPO_ROOT/skills/api-reference/SKILL.md" || { echo "FAIL: api-reference SKILL.md lacks api-behaviors.md pointer"; fail=1; }
 
 # Every skill and the agent read the language standards before replying to a user.
-STANDARDS='Before sending any output to a human user, read and follow `$PLUGIN_ROOT/skills/api-reference/references/language-standards.md`.'
+STANDARDS='Before sending any output to a human user, read and follow `<plugin-root>/skills/api-reference/references/language-standards.md`.'
 for f in "$REPO_ROOT"/skills/*/SKILL.md "$REPO_ROOT/agents/spotify-ads-request-builder.md"; do
   grep -qF -- "$STANDARDS" "$f" || { echo "FAIL: ${f#"$REPO_ROOT"/} lacks language-standards.md pointer"; fail=1; }
 done
 
-# Every $PLUGIN_ROOT/skills/api-reference/references/*.md path mentioned anywhere must resolve.
+# Every <plugin-root>/skills/api-reference/references/*.md path mentioned anywhere must resolve.
 for ref in $(git -C "$REPO_ROOT" grep -h -o -E 'skills/api-reference/references/[A-Za-z0-9_-]+\.md' -- skills agents AGENTS.md ':!CHANGELOG.md' | sort -u) "$BEHAVIORS"; do
   [ -f "$REPO_ROOT/$ref" ] || { echo "FAIL: unresolved $ref"; fail=1; }
 done
