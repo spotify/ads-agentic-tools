@@ -11,6 +11,7 @@
 - Synced version `1.10.1` across the Claude Code, Codex, and Antigravity manifests
 
 ### Fixed
+- The hook's stop message now gives the correct `X-Spotify-Ads-Sdk` value on Codex. It previously could suggest `claude-code-plugin` or `antigravity-cli-plugin`
 - The token-refresh hook now reads `token_expires_at` as UTC on macOS. BSD `date` read it as local time, so west of UTC an expired token was still treated as valid for as many hours as the UTC offset, and API calls failed with 401 instead of refreshing
 
 ### Removed
