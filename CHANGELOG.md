@@ -1,19 +1,21 @@
 # Changelog
 
-## [Unreleased]
-
-### Fixed
-- The token-refresh hook now reads `token_expires_at` as UTC on macOS. BSD `date` read it as local time, so west of UTC an expired token was still treated as valid for as many hours as the UTC offset, and API calls failed with 401 instead of refreshing
-
-### Removed
-- The `evals/` suite, which no longer ships with the plugin, and the eval-only replay and record modes in `scripts/api-request.sh` (`EVAL_ADS_API_FIXTURES`, `EVAL_ADS_API_LOG`, `EVAL_ADS_API_RECORD`) and the saved-schema mode in `fetch-openapi-schema.sh`
+## [1.10.1] - 2026-12-16
 
 ### Changed
 - Skills no longer pre-approve plain `Bash` in `allowed-tools`. They pre-approve only the plugin's own scripts (`api-request.sh`, `openapi-op.sh`, `fetch-openapi-schema.sh`, and the configure helpers) through `${CLAUDE_PLUGIN_ROOT}` paths, plus common tools such as `curl`, `jq`, and `date`. Anything else, including `eval`, `rm`, and other scripts, now asks the user first in Claude Code
 - Skills, agents, and references no longer define an `api()` shell function or a `PLUGIN_ROOT` variable, which Claude Code refuses to run under scoped rules. Each skill gives the plugin root once (Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`; on Codex and Antigravity it is two levels above the SKILL.md), and requests run as one direct `"<plugin-root>/scripts/api-request.sh" <skill> <METHOD> <path>` command. `api` remains as shorthand in examples. This also fixes Codex, which sets no plugin-root variable for skills, so `api()` fell back to the current directory and could not find the wrapper
 - `fetch-openapi-schema.sh` takes an optional destination. With none, it downloads into a new temporary file and prints the path, so the preflight is one plain command
-- The token-refresh hook no longer approves or rewrites commands. It stops any Spotify Ads API call missing the `X-Spotify-Ads-Sdk` or `X-Spotify-Ads-Skill` header, on every platform, and the stop reason gives the exact headers to add or points to `api-request.sh`. It no longer adds headers itself, so values ending in `-inferred` stop appearing. After a refresh it still updates the settings file, which the request wrapper reads on every call, and it stops a command that carries the old token inline instead of swapping in the new one. All other Bash calls now go through the user's normal permission settings
+- The token-refresh hook no longer approves or rewrites commands. It stops any Spotify Ads API call missing the `X-Spotify-Ads-Sdk` or `X-Spotify-Ads-Skill` header, on every platform, and the stop reason gives the exact headers to add or points to `api-request.sh`. It no longer adds headers itself. After a refresh it still updates the settings file, which the request wrapper reads on every call, and it stops a command that carries the old token inline instead of swapping in the new one. All other Bash calls now go through the user's normal permission settings
 - The Claude Code hook config names `hooks/check-token.sh` by a fixed `${CLAUDE_PLUGIN_ROOT}` path instead of falling back through `CODEX_PLUGIN_ROOT` and the current directory. Codex keeps its own hook config
+- Synced version `1.10.1` across the Claude Code, Codex, and Antigravity manifests
+
+### Fixed
+- The hook's stop message now gives the correct `X-Spotify-Ads-Sdk` value on Codex. It previously could suggest `claude-code-plugin` or `antigravity-cli-plugin`
+- The token-refresh hook now reads `token_expires_at` as UTC on macOS. BSD `date` read it as local time, so west of UTC an expired token was still treated as valid for as many hours as the UTC offset, and API calls failed with 401 instead of refreshing
+
+### Removed
+- The `evals/` suite, which no longer ships with the plugin, and the eval-only replay and record modes in `scripts/api-request.sh` (`EVAL_ADS_API_FIXTURES`, `EVAL_ADS_API_LOG`, `EVAL_ADS_API_RECORD`) and the saved-schema mode in `fetch-openapi-schema.sh`
 
 ## [1.10.0] - 2026-11-17
 

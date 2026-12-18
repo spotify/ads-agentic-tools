@@ -301,6 +301,7 @@ mkdir -p "$ATTR_PROJECT/.claude"
 printf -- '---\naccess_token: "T"\nad_account_id: "acct"\nauto_execute: false\ntoken_expires_at: "2099-01-01T00:00:00Z"\n---\n' \
   > "$ATTR_PROJECT/.claude/spotify-ads-api.local.md"
 export CLAUDE_PROJECT_DIR="$ATTR_PROJECT"
+PROJECT_DIR="$ATTR_PROJECT"
 attr_version=$(grep '"version"' "$ATTR_REPO_ROOT/.claude-plugin/plugin.json" | head -1 | sed 's/.*"version" *: *"\([^"]*\)".*/\1/')
 
 write_tr '{"skill":"spotify-ads-api:campaigns"}'
